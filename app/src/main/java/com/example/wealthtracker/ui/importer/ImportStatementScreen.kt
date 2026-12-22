@@ -169,7 +169,7 @@ fun ImportStatementScreen(
 }
 
 @Composable
-private fun StartStep(onGmail: () -> Unit, onPick: () -> Unit, onCams: () -> Unit, onKfin: () -> Unit) {
+internal fun StartStep(onGmail: () -> Unit, onPick: () -> Unit, onCams: () -> Unit, onKfin: () -> Unit) {
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             "Add all your mutual funds at once from your Consolidated Account Statement (CAS).",
@@ -207,7 +207,7 @@ private fun StartStep(onGmail: () -> Unit, onPick: () -> Unit, onCams: () -> Uni
 }
 
 @Composable
-private fun PasswordStep(s: ImportState.NeedPassword, onUnlock: (String) -> Unit, onCancel: () -> Unit) {
+internal fun PasswordStep(s: ImportState.NeedPassword, onUnlock: (String) -> Unit, onCancel: () -> Unit) {
     var password by remember { mutableStateOf("") }
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(s.sourceLabel, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -231,7 +231,7 @@ private fun PasswordStep(s: ImportState.NeedPassword, onUnlock: (String) -> Unit
 }
 
 @Composable
-private fun PreviewStep(holdings: List<CasHolding>, onConfirm: () -> Unit, onCancel: () -> Unit) {
+internal fun PreviewStep(holdings: List<CasHolding>, onConfirm: () -> Unit, onCancel: () -> Unit) {
     val total = holdings.sumOf { it.marketValue }
     Column(Modifier.fillMaxSize()) {
         Text(

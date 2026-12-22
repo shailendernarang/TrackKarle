@@ -35,7 +35,17 @@ fun LoginScreen(vm: AuthViewModel) {
     val context = LocalContext.current
     val busy by vm.busy.collectAsState()
     val error by vm.error.collectAsState()
+    LoginContent(
+        isConfigured = vm.isConfigured,
+        busy = busy,
+        error = error,
+        onSignIn = { vm.signIn(context) }
+    )
+}
 
+/** Stateless login UI, so it can be previewed and tested without Firebase. */
+@Composable
+fun LoginContent(isConfigured: Boolean, busy: Boolean, error: String?, onSignIn: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 28.dp),
         verticalArrangement = Arrangement.Center,
@@ -60,7 +70,7 @@ fun LoginScreen(vm: AuthViewModel) {
 
         Spacer(Modifier.height(36.dp))
 
-        if (!vm.isConfigured) {
+        if (!isConfigured) {
             Text(
                 "Sign-in isn't set up in this build yet. Add app/google-services.json from Firebase " +
                     "(see docs/SETUP_GOOGLE_FIREBASE.md) and rebuild.",
@@ -69,7 +79,7 @@ fun LoginScreen(vm: AuthViewModel) {
             )
         } else {
             Button(
-                onClick = { vm.signIn(context) },
+                onClick = onSignIn,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
