@@ -1,3 +1,4 @@
+# Build output and local settings
 .gradle/
 app/build/
 local.properties
@@ -5,10 +6,7 @@ keystore.properties
 app/keystore/
 .idea/
 *.iml
-.gradle/
-app/build/
-local.properties
-keystore.properties
-app/keystore/
-.idea/
-*.iml
+.DS_Store
+
+# Firebase config for your project (keep out of a public repo)
+app/google-services.json

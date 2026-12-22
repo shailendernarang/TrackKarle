@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// Each signed-in user can read and write only their own investments:
+//   users/{uid}/investments/{remoteId}
+// Everything else is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/investments/{docId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

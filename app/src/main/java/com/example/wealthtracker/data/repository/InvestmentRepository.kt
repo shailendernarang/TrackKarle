@@ -1,6 +1,7 @@
 package com.example.wealthtracker.data.repository
 
 import com.example.wealthtracker.data.local.InvestmentEntity
+import com.example.wealthtracker.importer.CasHolding
 import kotlinx.coroutines.flow.Flow
 
 // Canonical repository interface implemented by data.local.DefaultInvestmentRepository
@@ -15,4 +16,7 @@ interface InvestmentRepository {
     suspend fun exportJson(items: List<InvestmentEntity>): String
     suspend fun importCsv(csv: String)
     suspend fun importJson(json: String)
+    suspend fun importCasHoldings(holdings: List<CasHolding>): CasImportSummary
 }
+
+data class CasImportSummary(val added: Int, val updated: Int)

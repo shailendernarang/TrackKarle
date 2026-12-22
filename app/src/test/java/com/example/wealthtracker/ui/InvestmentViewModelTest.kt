@@ -47,6 +47,8 @@ private class FakeRepo : InvestmentRepository {
     override suspend fun exportJson(items: List<InvestmentEntity>): String = "[]"
     override suspend fun importCsv(csv: String) {}
     override suspend fun importJson(json: String) {}
+    override suspend fun importCasHoldings(holdings: List<com.example.wealthtracker.importer.CasHolding>) =
+        com.example.wealthtracker.data.repository.CasImportSummary(0, 0)
 }
 
 class InvestmentViewModelTest {

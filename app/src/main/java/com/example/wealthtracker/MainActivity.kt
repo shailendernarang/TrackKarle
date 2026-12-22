@@ -1,6 +1,13 @@
 package com.example.wealthtracker
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import com.example.wealthtracker.ui.auth.AuthViewModel
+import com.example.wealthtracker.ui.auth.LoginScreen
+import com.example.wealthtracker.ui.importer.ImportStatementScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -47,10 +54,28 @@ import com.google.android.gms.ads.RequestConfiguration
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    /** A CAS PDF shared into the app (Share → TrackKarle), waiting to be imported. */
+    private var sharedPdf by mutableStateOf<Uri?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readSharedPdf(intent)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readSharedPdf(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type == "application/pdf") {
+            sharedPdf = intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        } else if (intent?.action == Intent.ACTION_VIEW && intent.type == "application/pdf") {
+            sharedPdf = intent.data
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Android 12+ system splash
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) readSharedPdf(intent)
         // Initialize Google Mobile Ads SDK
         MobileAds.initialize(this)
         // Enable test ads on this device to avoid policy violations during development
@@ -64,7 +89,8 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    var showComposeSplash by remember { mutableStateOf(true) }
+                    // Skip the animated splash when opened from a share
+                    var showComposeSplash by remember { mutableStateOf(sharedPdf == null) }
                     LaunchedEffect(Unit) {
                         delay(2200) // keep visible but < 3s total including system splash
                         showComposeSplash = false
@@ -105,7 +131,7 @@ class MainActivity : ComponentActivity() {
                             // Bottom privacy/offline line (show when composition is ready)
                             if (comp != null) {
                                 androidx.compose.material3.Text(
-                                    text = "Private • Offline • No cloud sync",
+                                    text = "Secure • Backed up to your Google account",
                                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
                                     style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                                     modifier = Modifier
@@ -115,6 +141,16 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     } else {
+                        val authVm: AuthViewModel = hiltViewModel()
+                        val user by authVm.user.collectAsState()
+                        val authMessage by authVm.message.collectAsState()
+                        val snackbar = remember { SnackbarHostState() }
+                        LaunchedEffect(authMessage) {
+                            authMessage?.let { snackbar.showSnackbar(it); authVm.consumeMessage() }
+                        }
+                        if (user == null) {
+                            LoginScreen(authVm)
+                        } else Box(Modifier.fillMaxSize()) {
                         val nav = rememberNavController()
                         val vm: InvestmentViewModel = hiltViewModel()
                         var startRoute by remember { mutableStateOf<String?>(null) }
@@ -124,7 +160,7 @@ class MainActivity : ComponentActivity() {
                             launch {
                                 vm.investments.collect { list ->
                                     if (list.isNotEmpty() && startRoute == null) {
-                                        startRoute = "dashboard"
+                                        startRoute = if (sharedPdf != null) "invest" else "dashboard"
                                     }
                                 }
                             }
@@ -134,6 +170,11 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         if (startRoute != null) {
+                            // Shared PDF arrives (at launch or while open): go to import.
+                            // Runs after NavHost below is composed, so the graph is set.
+                            LaunchedEffect(sharedPdf) {
+                                if (sharedPdf != null && nav.currentDestination?.route != "import") nav.navigate("import")
+                            }
                             NavHost(navController = nav, startDestination = startRoute!!) {
                                 composable("dashboard") {
                                     DashboardScreen(
@@ -148,7 +189,21 @@ class MainActivity : ComponentActivity() {
                                         onOpenDashboard = { nav.navigate("dashboard") },
                                         onOpenCalculators = { nav.navigate("calculators") },
                                         onBack = { nav.popBackStack() },
-                                        showBack = canGoBack
+                                        showBack = canGoBack,
+                                        onOpenImport = { nav.navigate("import") },
+                                        onSignOut = { authVm.signOut(this@MainActivity) },
+                                        userEmail = user?.email
+                                    )
+                                }
+                                composable("import") {
+                                    ImportStatementScreen(
+                                        onBack = { nav.popBackStack() },
+                                        onFinished = {
+                                            nav.navigate("dashboard") { popUpTo("import") { inclusive = true } }
+                                        },
+                                        userEmail = user?.email,
+                                        sharedPdf = sharedPdf,
+                                        onSharedPdfConsumed = { sharedPdf = null }
                                     )
                                 }
                                 composable(
@@ -170,6 +225,8 @@ class MainActivity : ComponentActivity() {
                         } else {
                             // lightweight placeholder while computing start
                             Box(Modifier.fillMaxSize()) {}
+                        }
+                        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
                         }
                     }
                 }

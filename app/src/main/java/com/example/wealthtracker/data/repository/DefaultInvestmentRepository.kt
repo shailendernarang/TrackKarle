@@ -2,16 +2,25 @@ package com.example.wealthtracker.data.repository
 
 import com.example.wealthtracker.data.local.InvestmentDao
 import com.example.wealthtracker.data.local.InvestmentEntity
+import com.example.wealthtracker.data.sync.CloudSync
+import com.example.wealthtracker.importer.CasHolding
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 class DefaultInvestmentRepository @Inject constructor(
-    private val dao: InvestmentDao
+    private val dao: InvestmentDao,
+    private val cloud: CloudSync
 ) : InvestmentRepository {
     override fun observeInvestments(): Flow<List<InvestmentEntity>> = dao.observeAll()
 
+    /** Writes to Room, then mirrors the row to the cloud. */
+    private suspend fun save(entity: InvestmentEntity) {
+        dao.insert(entity)
+        cloud.push(entity)
+    }
+
     override suspend fun addInvestment(type: String, amount: Double, investmentType: String, bankName: String?) {
-        dao.insert(
+        save(
             InvestmentEntity(
                 type = type,
                 amount = amount,
@@ -23,18 +32,64 @@ class DefaultInvestmentRepository @Inject constructor(
 
     override suspend fun deleteInvestment(entity: InvestmentEntity) {
         dao.delete(entity)
+        cloud.markDeleted(listOf(entity))
     }
 
     override suspend fun deleteByIds(ids: List<Long>) {
-        if (ids.isNotEmpty()) dao.deleteByIds(ids)
+        if (ids.isEmpty()) return
+        val rows = dao.getByIds(ids)
+        dao.deleteByIds(ids)
+        cloud.markDeleted(rows)
     }
 
     override suspend fun deleteAll() {
+        val rows = dao.getAll()
         dao.deleteAll()
+        cloud.markDeleted(rows)
     }
 
     override suspend fun updateInvestment(entity: InvestmentEntity) {
-        dao.update(entity)
+        val stamped = entity.copy(updatedAt = System.currentTimeMillis())
+        dao.update(stamped)
+        cloud.push(stamped)
+    }
+
+    /**
+     * Adds statement holdings. A holding already imported for the same
+     * folio + ISIN is updated in place, so importing a newer statement
+     * refreshes values instead of creating duplicates.
+     */
+    override suspend fun importCasHoldings(holdings: List<CasHolding>): CasImportSummary {
+        var added = 0
+        var updated = 0
+        val now = System.currentTimeMillis()
+        for (h in holdings) {
+            val existing = dao.findCasHolding(h.folio, h.isin)
+            val row = InvestmentEntity(
+                type = h.schemeName,
+                amount = h.marketValue,
+                investmentType = "Mutual Fund",
+                source = InvestmentEntity.SOURCE_CAS,
+                schemeName = h.schemeName,
+                isin = h.isin,
+                folio = h.folio,
+                units = h.units,
+                nav = h.nav,
+                navDate = h.navDate,
+                costValue = h.costValue,
+                updatedAt = now
+            )
+            if (existing == null) {
+                save(row)
+                added++
+            } else {
+                val merged = row.copy(id = existing.id, remoteId = existing.remoteId, createdAt = existing.createdAt)
+                dao.update(merged)
+                cloud.push(merged)
+                updated++
+            }
+        }
+        return CasImportSummary(added = added, updated = updated)
     }
 
     override suspend fun exportCsv(items: List<InvestmentEntity>): String {
@@ -66,7 +121,7 @@ class DefaultInvestmentRepository @Inject constructor(
                 val createdAt = cols[3].toLongOrNull() ?: System.currentTimeMillis()
                 val invType = cols[4]
                 val bank = cols[5].ifBlank { null }
-                dao.insert(
+                save(
                     InvestmentEntity(
                         type = type,
                         amount = amount,
@@ -95,7 +150,7 @@ class DefaultInvestmentRepository @Inject constructor(
             val createdAt = map["createdAt"]?.toLongOrNull() ?: System.currentTimeMillis()
             val invType = map["investmentType"] ?: "Others"
             val bank = map["bankName"].orEmpty().ifBlank { null }
-            dao.insert(
+            save(
                 InvestmentEntity(
                     type = type,
                     amount = amount,

@@ -305,7 +305,10 @@ fun InvestmentScreen(
     onOpenDashboard: () -> Unit = {},
     onOpenCalculators: () -> Unit = {},
     onBack: () -> Unit = {},
-    showBack: Boolean = true
+    showBack: Boolean = true,
+    onOpenImport: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    userEmail: String? = null
 ) {
     val items by viewModel.filteredInvestments.collectAsState()
     val allItems by viewModel.investments.collectAsState()
@@ -355,7 +358,7 @@ fun InvestmentScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "Private • No cloud sync • Offline",
+                            "Backed up to your Google account",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -400,12 +403,26 @@ fun InvestmentScreen(
                     IconButton(onClick = onOpenCalculators) { Icon(Icons.Default.Calculate, contentDescription = "Calculators") }
                     // Anchor menu to the 3-dot icon using a Box
                     val ctx = androidx.compose.ui.platform.LocalContext.current
-                    if (allItems.isNotEmpty()) {
-                        Box {
+                    var confirmSignOut by remember { mutableStateOf(false) }
+                    if (confirmSignOut) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { confirmSignOut = false },
+                            title = { Text("Sign out?") },
+                            text = { Text("Your investments stay backed up in your account and come back when you sign in again. They'll be removed from this phone.") },
+                            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmSignOut = false; onSignOut() }) { Text("Sign out") } },
+                            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } }
+                        )
+                    }
+                    Box {
                             IconButton(onClick = { menuOpen = true }) {
                                 Icon(Icons.Default.MoreVert, contentDescription = "More options")
                             }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(text = { Text("Import CAS statement") }, onClick = {
+                                    menuOpen = false
+                                    onOpenImport()
+                                })
+                                if (allItems.isNotEmpty()) {
                                 DropdownMenuItem(text = { Text("Share CSV") }, onClick = {
                                     menuOpen = false
                                     val file = createCsvFile(ctx, items)
@@ -415,7 +432,7 @@ fun InvestmentScreen(
                                         putExtra(Intent.EXTRA_STREAM, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         putExtra(Intent.EXTRA_SUBJECT, "Investments CSV - TrackKarle")
-                                        putExtra(Intent.EXTRA_TEXT, "Shared via TrackKarle — Private • Offline • No cloud sync")
+                                        putExtra(Intent.EXTRA_TEXT, "Shared via TrackKarle")
                                     }
                                     ctx.startActivity(Intent.createChooser(intent, "Share CSV"))
                                 })
@@ -428,12 +445,22 @@ fun InvestmentScreen(
                                         putExtra(Intent.EXTRA_STREAM, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         putExtra(Intent.EXTRA_SUBJECT, "Investments PDF - TrackKarle")
-                                        putExtra(Intent.EXTRA_TEXT, "Shared via TrackKarle — Private • Offline • No cloud sync")
+                                        putExtra(Intent.EXTRA_TEXT, "Shared via TrackKarle")
                                     }
                                     ctx.startActivity(Intent.createChooser(intent, "Share PDF"))
                                 })
+                                }
+                                androidx.compose.material3.HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text("Sign out")
+                                            if (userEmail != null) Text(userEmail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    },
+                                    onClick = { menuOpen = false; confirmSignOut = true }
+                                )
                             }
-                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)

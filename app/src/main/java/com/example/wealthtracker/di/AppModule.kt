@@ -5,6 +5,9 @@ import androidx.room.Room
 import com.example.wealthtracker.data.local.InvestmentDao
 import com.example.wealthtracker.data.local.WealthTrackerDatabase
 import com.example.wealthtracker.data.local.MIGRATION_1_2
+import com.example.wealthtracker.data.local.MIGRATION_2_3
+import com.example.wealthtracker.data.sync.CloudSync
+import com.example.wealthtracker.data.sync.FirestoreCloudSync
 import com.example.wealthtracker.data.repository.DefaultInvestmentRepository
 import com.example.wealthtracker.data.repository.InvestmentRepository
 import dagger.Binds
@@ -21,6 +24,10 @@ abstract class BindModule {
     @Binds
     @Singleton
     abstract fun bindInvestmentRepository(impl: DefaultInvestmentRepository): InvestmentRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCloudSync(impl: FirestoreCloudSync): CloudSync
 }
 
 @Module
@@ -30,7 +37,7 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): WealthTrackerDatabase =
         Room.databaseBuilder(context, WealthTrackerDatabase::class.java, "wealth_tracker.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
     @Provides
