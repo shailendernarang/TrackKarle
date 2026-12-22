@@ -19,5 +19,7 @@ adb shell am force-stop $PKG
 # 2) New screens rendered with sample data
 adb shell am instrument -w -e class com.example.wealthtracker.ScreenshotTest \
   $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/instrument-log.txt"
-adb pull /sdcard/Android/data/$PKG/files/screens/. "$OUT/"
+for f in $(adb shell run-as $PKG ls files/screens | tr -d '\r'); do
+  adb exec-out run-as $PKG cat "files/screens/$f" > "$OUT/$f"
+done
 ls -la "$OUT"

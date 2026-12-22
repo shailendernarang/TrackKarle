@@ -45,7 +45,7 @@ import java.io.File
 
 /**
  * Renders the screens with sample data and saves PNGs to
- * /sdcard/Android/data/<app id>/files/screens for review. Not a pass/fail test.
+ * the app's files/screens folder (copied out with adb run-as) for review. Not a pass/fail test.
  */
 @RunWith(AndroidJUnit4::class)
 class ScreenshotTest {
@@ -68,7 +68,7 @@ class ScreenshotTest {
         }
         compose.mainClock.advanceTimeBy(1500)
         val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
-        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "screens")
+        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "screens")
         dir.mkdirs()
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
