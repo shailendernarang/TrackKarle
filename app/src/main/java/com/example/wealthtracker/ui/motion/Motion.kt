@@ -101,8 +101,7 @@ fun Modifier.shared(key: String): Modifier {
             sharedContentState = rememberSharedContentState(key),
             animatedVisibilityScope = animated,
             enter = fadeIn(tween(Motion.SHORT_MS)),
-            exit = fadeOut(tween(Motion.SHORT_MS)),
-            resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds()
+            exit = fadeOut(tween(Motion.SHORT_MS))
         )
     }
 }
