@@ -70,5 +70,6 @@
 # --- PdfBox-Android (CAS statement import) ---
 # Optional JPEG2000 decoder isn't bundled
 -dontwarn com.gemalto.jp2.JP2Decoder
+-dontwarn com.gemalto.jp2.JP2Encoder
 -keep class com.tom_roush.pdfbox.** { *; }
 -keep class com.tom_roush.fontbox.** { *; }
