@@ -20,6 +20,9 @@ interface CloudSync {
      * Returns how many rows were uploaded and downloaded.
      */
     suspend fun syncAfterSignIn(): SyncResult
+
+    /** Permanently deletes every cloud document of the signed-in user. */
+    suspend fun deleteAllCloudData()
 }
 
 data class SyncResult(val uploaded: Int, val downloaded: Int, val removed: Int)
@@ -29,4 +32,5 @@ object NoOpCloudSync : CloudSync {
     override fun push(entity: InvestmentEntity) = Unit
     override fun markDeleted(entities: List<InvestmentEntity>) = Unit
     override suspend fun syncAfterSignIn() = SyncResult(0, 0, 0)
+    override suspend fun deleteAllCloudData() = Unit
 }

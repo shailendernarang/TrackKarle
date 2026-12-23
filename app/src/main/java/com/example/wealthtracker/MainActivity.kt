@@ -749,6 +749,11 @@ class MainActivity : AppCompatActivity() {
                                             authVm.signOut(this@MainActivity)
                                             nav.navigate("login") { popUpTo(nav.graph.id) { inclusive = true } }
                                         },
+                                        onDeleteAccount = {
+                                            authVm.deleteAccount(this@MainActivity) {
+                                                nav.navigate("login") { popUpTo(nav.graph.id) { inclusive = true } }
+                                            }
+                                        },
                                         onGoHome = { navTab("dashboard") },
                                         onGoPortfolio = { navTab("portfolio") },
                                         onGoCalculators = { navTab("calculators") },

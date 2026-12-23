@@ -274,13 +274,21 @@ internal fun StartStep(onGmail: () -> Unit, onPick: () -> Unit, onCams: () -> Un
             "Add all your mutual funds at once from your Consolidated Account Statement (CAS).",
             style = MaterialTheme.typography.bodyLarge
         )
-        Button(onClick = onGmail, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Icon(Icons.Default.Email, contentDescription = null)
-            Text("  Find in Gmail")
-        }
-        OutlinedButton(onClick = onPick, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Icon(Icons.Default.Description, contentDescription = null)
-            Text("  Choose PDF file")
+        if (com.ss.wealthtracker.BuildConfig.GMAIL_IMPORT) {
+            Button(onClick = onGmail, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Icon(Icons.Default.Email, contentDescription = null)
+                Text("  Find in Gmail")
+            }
+            OutlinedButton(onClick = onPick, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Icon(Icons.Default.Description, contentDescription = null)
+                Text("  Choose PDF file")
+            }
+        } else {
+            // Release builds: picking or sharing the PDF needs no Gmail permission
+            Button(onClick = onPick, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Icon(Icons.Default.Description, contentDescription = null)
+                Text("  Choose statement PDF")
+            }
         }
         Text(
             "Tip: you can also open the CAS email, tap the PDF and Share it to TrackKaro.",

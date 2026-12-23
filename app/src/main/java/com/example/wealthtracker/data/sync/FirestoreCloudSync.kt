@@ -98,6 +98,17 @@ class FirestoreCloudSync @Inject constructor(
         return SyncResult(uploaded = uploaded, downloaded = downloaded, removed = removed)
     }
 
+    override suspend fun deleteAllCloudData() {
+        val col = collection() ?: return
+        val firestore = col.firestore
+        val docs = col.get().await().documents
+        docs.chunked(450).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { batch.delete(it.reference) }
+            batch.commit().await()
+        }
+    }
+
     private fun InvestmentEntity.toMap(): Map<String, Any?> = mapOf(
         "type" to type,
         "amount" to amount,

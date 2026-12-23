@@ -8,6 +8,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import com.example.wealthtracker.data.local.InvestmentDao
+import com.example.wealthtracker.data.sync.CloudSync
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
@@ -27,7 +28,8 @@ class SignInCancelled : Exception("Sign-in cancelled")
 @Singleton
 class AuthRepository @Inject constructor(
     private val firebase: FirebaseProvider,
-    private val dao: InvestmentDao
+    private val dao: InvestmentDao,
+    private val cloud: CloudSync
 ) {
     private val _user = MutableStateFlow(firebase.auth?.currentUser?.toAppUser())
     val user: StateFlow<AppUser?> = _user
@@ -46,6 +48,29 @@ class AuthRepository @Inject constructor(
      */
     suspend fun signInWithGoogle(activityContext: Context): AppUser {
         val auth = firebase.auth ?: error("Firebase is not set up. Add app/google-services.json (see docs/SETUP_GOOGLE_FIREBASE.md).")
+        val idToken = googleIdToken(activityContext)
+        val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
+        return result.user?.toAppUser() ?: error("Sign-in returned no user")
+    }
+
+    /**
+     * Permanently deletes the account: confirms it's the user (Firebase needs a
+     * recent sign-in), deletes their cloud data, deletes the account, then
+     * clears this phone. Required by Google Play for apps with sign-in.
+     */
+    suspend fun deleteAccount(activityContext: Context) {
+        val auth = firebase.auth ?: error("Not signed in")
+        val user = auth.currentUser ?: error("Not signed in")
+        val idToken = googleIdToken(activityContext)
+        user.reauthenticate(GoogleAuthProvider.getCredential(idToken, null)).await()
+        cloud.deleteAllCloudData()
+        user.delete().await()
+        runCatching { CredentialManager.create(activityContext).clearCredentialState(ClearCredentialStateRequest()) }
+        dao.deleteAll()
+    }
+
+    /** Shows the Google account sheet and returns a fresh ID token. */
+    private suspend fun googleIdToken(activityContext: Context): String {
         val clientId = firebase.webClientId ?: error("Web client ID missing. Enable Google sign-in in Firebase and re-download google-services.json.")
 
         val option = GetSignInWithGoogleOption.Builder(clientId).build()
@@ -63,9 +88,7 @@ class AuthRepository @Inject constructor(
             credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
         ) error("Unexpected credential type")
 
-        val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-        val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
-        return result.user?.toAppUser() ?: error("Sign-in returned no user")
+        return GoogleIdTokenCredential.createFrom(credential.data).idToken
     }
 
     /**

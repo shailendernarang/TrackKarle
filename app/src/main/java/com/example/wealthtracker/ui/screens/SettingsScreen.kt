@@ -51,11 +51,31 @@ fun SettingsScreen(
     onAddClick: () -> Unit = {},
     accountEmail: String? = null,
     onImportStatement: () -> Unit = {},
-    onSignOut: () -> Unit = {}
+    onSignOut: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val analytics = remember { AnalyticsManager(ctx) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete account and data?") },
+            text = {
+                Text(
+                    "This permanently deletes your TrackKaro account, your cloud backup and the investments on this phone. " +
+                        "It can't be undone. Google will ask you to confirm it's you."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; onDeleteAccount() }) {
+                    Text("Delete permanently", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+        )
+    }
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
@@ -199,6 +219,12 @@ fun SettingsScreen(
             SettingNavRow(
                 title = "Sign out",
                 onClick = { confirmSignOut = true }
+            )
+            HorizontalDivider()
+            SettingNavRow(
+                title = "Delete account & data",
+                subtitle = "Permanently remove your account and backup",
+                onClick = { confirmDelete = true }
             )
             HorizontalDivider()
 

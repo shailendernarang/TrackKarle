@@ -56,6 +56,25 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    /** Deletes the account and all its data; [onDeleted] runs once it's gone. */
+    fun deleteAccount(activityContext: Context, onDeleted: () -> Unit) {
+        if (_busy.value) return
+        _busy.value = true
+        viewModelScope.launch {
+            try {
+                auth.deleteAccount(activityContext)
+                _message.value = "Your account and all its data were deleted."
+                onDeleted()
+            } catch (e: SignInCancelled) {
+                // user closed the confirmation sheet
+            } catch (e: Exception) {
+                _message.value = "Couldn't finish deleting your account (${e.message}). Please try again."
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
     fun signOut(context: Context) {
         viewModelScope.launch { auth.signOut(context) }
     }
