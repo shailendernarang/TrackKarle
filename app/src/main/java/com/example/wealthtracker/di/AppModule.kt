@@ -30,6 +30,10 @@ abstract class BindModule {
     @Binds
     @Singleton
     abstract fun bindInvestmentRepository(impl: DefaultInvestmentRepository): InvestmentRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCloudSync(impl: com.example.wealthtracker.data.sync.FirestoreCloudSync): com.example.wealthtracker.data.sync.CloudSync
 }
 
 @Module
@@ -71,7 +75,7 @@ object AppModule {
             context,
             WealthTrackerDatabase::class.java,
             if (factory != null) "wealth_tracker_encrypted.db" else "wealth_tracker.db"
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
         if (factory != null) builder.openHelperFactory(factory)
         val db = builder.build()
 
@@ -129,7 +133,7 @@ object AppModule {
                         // STEP 2: Safe migration with multiple protections
                         safetyGuard.safeOperation("migration_plain_to_encrypted", createBackup = false) {
                             val oldDb = Room.databaseBuilder(context, WealthTrackerDatabase::class.java, "wealth_tracker.db")
-                                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                                 .build()
                             var copied = false
                             try {
@@ -203,7 +207,7 @@ object AppModule {
                 if (plainPath.exists()) {
                     // Open both DBs: encrypted (db) and plain
                     val plainDb = Room.databaseBuilder(context, WealthTrackerDatabase::class.java, "wealth_tracker.db")
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                         .build()
                     try {
                         val encDao = db.investmentDao()
@@ -266,7 +270,7 @@ object AppModule {
                     }
                     val encDb = Room.databaseBuilder(context, WealthTrackerDatabase::class.java, "wealth_tracker_encrypted.db")
                         .openHelperFactory(encFactory)
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                         .build()
                     try {
                         val plainDao = db.investmentDao()

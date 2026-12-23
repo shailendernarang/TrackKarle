@@ -10,6 +10,7 @@ import com.example.wealthtracker.data.local.MIGRATION_1_2
 import com.example.wealthtracker.data.local.MIGRATION_2_3
 import com.example.wealthtracker.data.local.MIGRATION_3_4
 import com.example.wealthtracker.data.local.MIGRATION_4_5
+import com.example.wealthtracker.data.local.MIGRATION_5_6
 import com.example.wealthtracker.data.local.WealthTrackerDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,7 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Verifies every Room migration from v1 → v5.
+ * Verifies every Room migration from v1 → v6.
  *
  * Strategy: since exportSchema was disabled for v1–v4, there are no stored schema JSON files.
  * We create old database files manually via SQLiteDatabase, set user_version, then open with
@@ -54,7 +55,8 @@ class DatabaseMigrationTest {
         vararg migrations: androidx.room.migration.Migration
     ): WealthTrackerDatabase =
         Room.databaseBuilder(context, WealthTrackerDatabase::class.java, name)
-            .addMigrations(*migrations)
+            // Every path must also reach the current version (v6)
+            .addMigrations(*migrations, MIGRATION_5_6)
             .build()
 
     /** Wraps SupportSQLiteDatabase.query() result as android.database.Cursor for easy use. */
@@ -287,6 +289,42 @@ class DatabaseMigrationTest {
             rawQuery(db, "SELECT COUNT(*) FROM debts").also { c ->
                 assertTrue(c.moveToFirst())
                 assertEquals(0, c.getInt(0))
+                c.close()
+            }
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    /**
+     * v5 → v6 (cloud backup + statement import): existing rows keep their data,
+     * each gets its own non-empty remoteId, and updatedAt is filled in.
+     */
+    @Test
+    fun migration5To6_addsSyncColumns_keepsData() {
+        val name = "test_5_6"
+        createRawDb(name, 5) {
+            createV4Schema()
+            execSQL("INSERT INTO investments (type, amount, createdAt, investmentType, bankName) VALUES ('FD', 100000.0, 1700000000000, 'FD', 'HDFC Bank')")
+            execSQL("INSERT INTO investments (type, amount, createdAt, investmentType) VALUES ('Gold', 60000.0, 1700000000001, 'Gold')")
+        }
+
+        val db = openWithRoom(name)
+        try {
+            rawQuery(db, "SELECT COUNT(*), COUNT(DISTINCT remoteId), SUM(remoteId = ''), SUM(updatedAt = createdAt), SUM(source = 'manual') FROM investments").also { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("rows kept", 2, c.getInt(0))
+                assertEquals("each row has its own remoteId", 2, c.getInt(1))
+                assertEquals("no empty remoteId", 0, c.getInt(2))
+                assertEquals("updatedAt filled from createdAt", 2, c.getInt(3))
+                assertEquals("existing rows are manual", 2, c.getInt(4))
+                c.close()
+            }
+            rawQuery(db, "SELECT amount, bankName FROM investments WHERE investmentType = 'FD'").also { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(100000.0, c.getDouble(0), 0.0)
+                assertEquals("HDFC Bank", c.getString(1))
                 c.close()
             }
         } finally {

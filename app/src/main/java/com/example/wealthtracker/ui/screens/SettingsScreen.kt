@@ -48,10 +48,23 @@ fun SettingsScreen(
     onGoHome: () -> Unit = {},
     onGoPortfolio: () -> Unit = {},
     onGoCalculators: () -> Unit = {},
-    onAddClick: () -> Unit = {}
+    onAddClick: () -> Unit = {},
+    accountEmail: String? = null,
+    onImportStatement: () -> Unit = {},
+    onSignOut: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val analytics = remember { AnalyticsManager(ctx) }
+    var confirmSignOut by remember { mutableStateOf(false) }
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text("Sign out?") },
+            text = { Text("Your investments stay backed up in your account and come back when you sign in again. They'll be removed from this phone.") },
+            confirmButton = { TextButton(onClick = { confirmSignOut = false; onSignOut() }) { Text("Sign out") } },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } }
+        )
+    }
     TrackScreen(screenName = "Settings", analyticsManager = analytics)
     val isDeviceLockAvailable = BiometricUtils.isDeviceLockAvailable(ctx)
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -168,6 +181,26 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider()
             }
+
+            // ── Account & backup ─────────────────────────────────────────────
+            SectionHeader("Account")
+            SettingNavRow(
+                title = "Backed up to Google",
+                subtitle = accountEmail ?: "Not signed in",
+                onClick = {}
+            )
+            HorizontalDivider()
+            SettingNavRow(
+                title = "Import CAS statement",
+                subtitle = "Add mutual funds from your CAMS/KFintech statement",
+                onClick = onImportStatement
+            )
+            HorizontalDivider()
+            SettingNavRow(
+                title = "Sign out",
+                onClick = { confirmSignOut = true }
+            )
+            HorizontalDivider()
 
             // ── Preferences ──────────────────────────────────────────────────
             SectionHeader("Preferences")

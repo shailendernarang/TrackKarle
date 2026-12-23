@@ -1,5 +1,11 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package com.example.wealthtracker
 
+import androidx.compose.animation.SharedTransitionLayout
+import com.example.wealthtracker.ui.motion.LocalAnimatedScope
+import com.example.wealthtracker.ui.motion.LocalSharedScope
+import com.example.wealthtracker.ui.motion.Motion
 import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
@@ -127,6 +133,24 @@ class MainActivity : AppCompatActivity() {
     }
     private var pendingLocaleTag: String? = null
 
+    /** A CAS PDF shared into the app (Share → TrackKarle), waiting to be imported. */
+    private var sharedPdf by mutableStateOf<android.net.Uri?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readSharedPdf(intent)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readSharedPdf(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type == "application/pdf") {
+            sharedPdf = intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        } else if (intent?.action == Intent.ACTION_VIEW && intent.type == "application/pdf") {
+            sharedPdf = intent.data
+        }
+    }
+
     // Guards against a single tap on the stocks tab/back-arrow being dispatched twice by the
     // pointer input pipeline (observed: two identical click callbacks ~280ms apart), which pops
     // both "stocks" and the underlying "dashboard" entry off the back stack in one go and leaves
@@ -143,6 +167,13 @@ class MainActivity : AppCompatActivity() {
         // Android 12+ system splash
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) readSharedPdf(intent)
+        if (com.ss.wealthtracker.BuildConfig.CI_DEMO) {
+            // Emulator recordings only (never in a normal build): skip first-run screens
+            OnboardingPrefs.setCompleted(this, true)
+            UserPreferences(this).let { if (!it.isCountrySet()) it.setCountry("IN", "India", "INR", "₹") }
+            PrivacyPreferences.setConsentGiven(applicationContext, true)
+        }
         
         // Initialize Appodeal SDK for ads
         // Always true in debug so test ads fill during development
@@ -266,6 +297,15 @@ class MainActivity : AppCompatActivity() {
                     val vm: InvestmentViewModel = hiltViewModel()
                     val debtVm: DebtViewModel = hiltViewModel()
                     val userPrefs = remember { UserPreferences(this@MainActivity) }
+                    val authVm: com.example.wealthtracker.ui.auth.AuthViewModel = hiltViewModel()
+                    val signedInUser by authVm.user.collectAsState()
+                    val authMessage by authVm.message.collectAsState()
+                    LaunchedEffect(authMessage) {
+                        authMessage?.let {
+                            android.widget.Toast.makeText(this@MainActivity, it, android.widget.Toast.LENGTH_LONG).show()
+                            authVm.consumeMessage()
+                        }
+                    }
                     
                     // Show Privacy Consent Dialog if not yet given
                     if (showPrivacyConsent) {
@@ -322,11 +362,15 @@ class MainActivity : AppCompatActivity() {
                             // Check if onboarding is completed and country is set
                             val isOnboardingCompleted = OnboardingPrefs.isCompleted(this@MainActivity)
                             val isCountrySet = userPrefs.isCountrySet()
+                            // Sign-in is required: decided once so the graph isn't rebuilt when it changes
+                            val needsLogin = remember { !com.ss.wealthtracker.BuildConfig.CI_DEMO && authVm.user.value == null }
                             
                             val startRoute = if (!isOnboardingCompleted) {
                                 "onboarding"
                             } else if (!isCountrySet) {
                                 "countrySelection"
+                            } else if (needsLogin) {
+                                "login"
                             } else if (openReminders) {
                                 "reminders"
                             } else {
@@ -346,6 +390,13 @@ class MainActivity : AppCompatActivity() {
                                         moveTaskToBack(true)
                                     }
                                 }
+                                // Shared PDF (at launch or while open): import it once signed in
+                                LaunchedEffect(sharedPdf, signedInUser) {
+                                    if (sharedPdf != null && signedInUser != null &&
+                                        nav.currentDestination?.route != "import") nav.navigate("import")
+                                }
+                                SharedTransitionLayout {
+                                val sharedScope = this
                                 NavHost(navController = nav, startDestination = startRoute) {
                                 // Onboarding screen
                                 composable("onboarding") {
@@ -379,11 +430,35 @@ class MainActivity : AppCompatActivity() {
                                                 country = country.countryCode
                                             )
                                             
-                                            // Navigate to dashboard
-                                            nav.navigate("dashboard") {
+                                            // Sign in (if not yet), then the dashboard
+                                            nav.navigate(if (authVm.user.value == null) "login" else "dashboard") {
                                                 popUpTo("countrySelection") { inclusive = true }
                                             }
                                         }
+                                    )
+                                }
+                                // Google sign-in (required)
+                                composable("login") {
+                                    LaunchedEffect(signedInUser) {
+                                        if (signedInUser != null) {
+                                            nav.navigate("dashboard") { popUpTo("login") { inclusive = true } }
+                                        }
+                                    }
+                                    com.example.wealthtracker.ui.auth.LoginScreen(authVm)
+                                }
+                                // Import mutual funds from a CAS statement
+                                composable("import") {
+                                    com.example.wealthtracker.ui.importer.ImportStatementScreen(
+                                        onBack = { nav.popBackStack() },
+                                        onFinished = {
+                                            nav.navigate("portfolio") {
+                                                popUpTo("import") { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        userEmail = signedInUser?.email,
+                                        sharedPdf = sharedPdf,
+                                        onSharedPdfConsumed = { sharedPdf = null }
                                     )
                                 }
                                 // Shared bottom-nav helper: pops to root and avoids duplicate entries
@@ -397,11 +472,12 @@ class MainActivity : AppCompatActivity() {
 
                                 composable(
                                     "dashboard",
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.popEnter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) {
+                                    CompositionLocalProvider(LocalSharedScope provides sharedScope, LocalAnimatedScope provides this) {
                                     WithLocalizedContext(useHindiNumerals) {
                                         DashboardScreen(
                                             viewModel = vm,
@@ -416,6 +492,7 @@ class MainActivity : AppCompatActivity() {
                                             onOpenStocks = { debouncedStocksNavAction { nav.navigate("stocks") } }
                                         )
                                     }
+                                    }
                                 }
                                 composable(
                                     "debt?autoAdd={autoAdd}",
@@ -423,10 +500,10 @@ class MainActivity : AppCompatActivity() {
                                         defaultValue = false
                                         type = androidx.navigation.NavType.BoolType
                                     }),
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.enter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) { backStack ->
                                     val autoAdd = backStack.arguments?.getBoolean("autoAdd") ?: false
                                     com.example.wealthtracker.ui.screens.DebtTrackerScreen(
@@ -436,10 +513,10 @@ class MainActivity : AppCompatActivity() {
                                 }
                                 composable(
                                     "stocks",
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.enter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) {
                                     WithLocalizedContext(useHindiNumerals) {
                                         com.example.wealthtracker.ui.screens.StockAnalysisScreen(
@@ -450,10 +527,10 @@ class MainActivity : AppCompatActivity() {
                                 // Add Investment discovery flow
                                 composable(
                                     "add_investment",
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.enter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) {
                                     AddInvestmentScreen(
                                         viewModel = vm,
@@ -485,10 +562,10 @@ class MainActivity : AppCompatActivity() {
                                             type = androidx.navigation.NavType.StringType
                                         }
                                     ),
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.enter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) { backStack ->
                                     val preType = backStack.arguments?.getString("preType")?.takeIf { it.isNotEmpty() }
                                     val preOthers = backStack.arguments?.getString("preOthers")
@@ -535,10 +612,10 @@ class MainActivity : AppCompatActivity() {
                                 // Review investment before saving
                                 composable(
                                     "review_investment",
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.enter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) {
                                     ReviewInvestmentScreen(
                                         viewModel = vm,
@@ -549,10 +626,10 @@ class MainActivity : AppCompatActivity() {
                                 // Success screen after adding investment
                                 composable(
                                     "investment_success",
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.enter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) {
                                     InvestmentSuccessScreen(
                                         viewModel = vm,
@@ -578,19 +655,22 @@ class MainActivity : AppCompatActivity() {
                                 }
                                 composable(
                                     "portfolio",
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.enter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) {
+                                    CompositionLocalProvider(LocalSharedScope provides sharedScope, LocalAnimatedScope provides this) {
                                     PortfolioScreen(
                                         viewModel = vm,
                                         debtViewModel = debtVm,
                                         onGoHome = { navTab("dashboard") },
                                         onGoCalculators = { navTab("calculators") },
                                         onGoSettings = { navTab("settings") },
-                                        onAddClick = { nav.navigate("add_investment") }
+                                        onAddClick = { nav.navigate("add_investment") },
+                                        onImportStatement = { nav.navigate("import") }
                                     )
+                                    }
                                 }
                                 composable(
                                     route = "calculators?tab={tab}",
@@ -598,10 +678,10 @@ class MainActivity : AppCompatActivity() {
                                         defaultValue = ""
                                         type = androidx.navigation.NavType.StringType
                                     }),
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.enter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) { backStackEntry ->
                                     val tab = backStackEntry.arguments?.getString("tab")
                                     val canGoBack = nav.previousBackStackEntry != null
@@ -619,10 +699,10 @@ class MainActivity : AppCompatActivity() {
                                 }
                                 composable(
                                     "settings",
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.enter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) {
                                     com.example.wealthtracker.ui.screens.SettingsScreen(
                                         darkMode = darkMode,
@@ -663,6 +743,12 @@ class MainActivity : AppCompatActivity() {
                                         },
                                         onBack = { nav.popBackStack() },
                                         onOpenReferral = { nav.navigate("referral") },
+                                        accountEmail = signedInUser?.email,
+                                        onImportStatement = { nav.navigate("import") },
+                                        onSignOut = {
+                                            authVm.signOut(this@MainActivity)
+                                            nav.navigate("login") { popUpTo(nav.graph.id) { inclusive = true } }
+                                        },
                                         onGoHome = { navTab("dashboard") },
                                         onGoPortfolio = { navTab("portfolio") },
                                         onGoCalculators = { navTab("calculators") },
@@ -671,10 +757,10 @@ class MainActivity : AppCompatActivity() {
                                 }
                                 composable(
                                     "referral",
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.enter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) {
                                     ReferralScreen(
                                         onBack = { nav.popBackStack() }
@@ -682,10 +768,10 @@ class MainActivity : AppCompatActivity() {
                                 }
                                 composable(
                                     "reminders",
-                                    enterTransition = { slideInHorizontally(initialOffsetX = { it }) + fadeIn() },
-                                    exitTransition = { slideOutHorizontally(targetOffsetX = { -it }) + fadeOut() },
-                                    popEnterTransition = { slideInHorizontally(initialOffsetX = { -it }) + fadeIn() },
-                                    popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) + fadeOut() }
+                                    enterTransition = Motion.enter,
+                                    exitTransition = Motion.exit,
+                                    popEnterTransition = Motion.popEnter,
+                                    popExitTransition = Motion.popExit
                                 ) {
                                     val ctx = LocalContext.current
                                     val reminderManager = remember { com.example.wealthtracker.data.ReminderManager.getInstance(ctx) }
@@ -707,6 +793,7 @@ class MainActivity : AppCompatActivity() {
                                 }
 
                             }
+                                }
                             }
                             // App lock overlay when required and not authenticated: system device credential
                             if (requireDeviceLock && !authenticated) {

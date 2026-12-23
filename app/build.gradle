@@ -55,6 +55,8 @@ android {
 
         buildConfigField 'String', 'RATES_URL', '"https://api.example.com/wealthtracker/avg_rates.json"'
         buildConfigField 'String', 'APPODEAL_API_KEY', '"' + (localProperties['appodeal.api.key'] ?: '') + '"'
+        // CI-only: emulator recordings skip onboarding and sign-in. Off unless built with -PciDemo=true
+        buildConfigField 'boolean', 'CI_DEMO', (project.findProperty('ciDemo') == 'true') ? 'true' : 'false'
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -231,6 +233,18 @@ dependencies {
     implementation 'com.google.firebase:firebase-crashlytics'
     implementation 'com.google.firebase:firebase-analytics'
     implementation 'com.google.firebase:firebase-perf'
+    // Sign-in and cloud backup
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-firestore'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0'
+    // Google sign-in (Credential Manager) + Gmail read authorization for statement import
+    implementation 'androidx.credentials:credentials:1.5.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    implementation 'com.google.android.gms:play-services-auth:21.3.0'
+    // Statement import: Gmail REST calls + password-protected CAS PDF reading
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
 
     // Android 12+ splash screen API (backports behavior)
     implementation 'androidx.core:core-splashscreen:1.2.0'

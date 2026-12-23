@@ -60,3 +60,15 @@
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# --- Google sign-in (Credential Manager) ---
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** {
+  *;
+}
+
+# --- PdfBox-Android (CAS statement import) ---
+# Optional JPEG2000 decoder isn't bundled
+-dontwarn com.gemalto.jp2.JP2Decoder
+-keep class com.tom_roush.pdfbox.** { *; }
+-keep class com.tom_roush.fontbox.** { *; }

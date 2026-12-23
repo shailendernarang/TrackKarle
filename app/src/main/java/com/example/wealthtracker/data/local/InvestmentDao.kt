@@ -32,6 +32,15 @@ interface InvestmentDao {
     @Query("SELECT * FROM investments")
     suspend fun getAllOnce(): List<InvestmentEntity>
 
+    @Query("SELECT * FROM investments WHERE remoteId = :remoteId LIMIT 1")
+    suspend fun getByRemoteId(remoteId: String): InvestmentEntity?
+
+    @Query("SELECT * FROM investments WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<Long>): List<InvestmentEntity>
+
+    @Query("SELECT * FROM investments WHERE source = 'cas' AND folio = :folio AND isin = :isin LIMIT 1")
+    suspend fun findCasHolding(folio: String, isin: String): InvestmentEntity?
+
     // Database integrity checks for update safety (backward compatible)
     @Query("SELECT COUNT(*) FROM investments")
     suspend fun getInvestmentCount(): Int
