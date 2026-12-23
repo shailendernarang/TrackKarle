@@ -1,0 +1,47 @@
+name: AI review
+
+# Claude reviews each pull request and posts comments. It never approves or merges.
+# Needs one repository secret: ANTHROPIC_API_KEY.
+# Optional repository variables: MR_REVIEW_MODEL, MR_REVIEW_EFFORT, MR_REVIEW_FAIL_ON.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Forks and Dependabot get no secrets, so skip them
+    if: >-
+      ${{ !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Run the reviewer from the target branch, not the pull request's own copy
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Review
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MR_REVIEW_MODEL: ${{ vars.MR_REVIEW_MODEL }}
+          MR_REVIEW_EFFORT: ${{ vars.MR_REVIEW_EFFORT }}
+          MR_REVIEW_FAIL_ON: ${{ vars.MR_REVIEW_FAIL_ON }}
+        run: |
+          if [ ! -f .github/scripts/mr_review.py ]; then
+            echo "::notice::The target branch does not have the reviewer yet. Skipping."
+          elif [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::warning::Add the ANTHROPIC_API_KEY secret to turn on AI review."
+          else
+            python3 .github/scripts/mr_review.py
+          fi
