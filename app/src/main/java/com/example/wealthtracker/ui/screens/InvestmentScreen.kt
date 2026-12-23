@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -26,6 +28,11 @@ import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PieChart
+import com.example.wealthtracker.ui.motion.AnimatedAmount
+import com.example.wealthtracker.ui.motion.SharedKeys
+import com.example.wealthtracker.ui.motion.enterStaggered
+import com.example.wealthtracker.ui.motion.shared
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.SnackbarHost
@@ -278,10 +285,11 @@ private fun TotalsBar(items: List<InvestmentEntity>) {
             Column {
                 Text("Total Investment", style = MaterialTheme.typography.titleMedium)
                 val total = items.sumOf { it.amount }
-                Text(
-                    FormatUtils.formatINR(total),
+                AnimatedAmount(
+                    value = total,
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.shared(SharedKeys.TOTAL)
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -376,7 +384,7 @@ fun InvestmentScreen(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val comp by rememberLottieComposition(LottieCompositionSpec.RawRes(com.example.wealthtracker.R.raw.money_transfer))
-                        Box(modifier = Modifier.height(56.dp).width(56.dp)) {
+                        Box(modifier = Modifier.height(40.dp).width(40.dp)) {
                             if (comp != null) {
                                 LottieAnimation(
                                     composition = comp,
@@ -386,18 +394,13 @@ fun InvestmentScreen(
                                 )
                             }
                         }
-                        Column {
-                            Text("Investments", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Track your investments", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Text("Investments", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 actions = {
-                    // Dashboard button with icon + text
-                    FilledTonalButton(onClick = onOpenDashboard) {
-                        Icon(Icons.Default.TrendingUp, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("View Dashboard")
+                    // Dashboard (compact so the title has room)
+                    androidx.compose.material3.FilledTonalIconButton(onClick = onOpenDashboard) {
+                        Icon(Icons.Default.PieChart, contentDescription = "Dashboard")
                     }
                     // Quick CTA to calculators
                     IconButton(onClick = onOpenCalculators) { Icon(Icons.Default.Calculate, contentDescription = "Calculators") }
@@ -687,8 +690,19 @@ fun InvestmentScreen(
                     contentPadding = PaddingValues(bottom = 96.dp),
                     state = listState
                 ) {
-                    items(items, key = { item -> item.id }) { item ->
-                        Box(modifier = Modifier.animateItemPlacement()) {
+                    itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                        Box(
+                            modifier = Modifier
+                                .animateItem(
+                                    fadeInSpec = tween(300),
+                                    placementSpec = androidx.compose.animation.core.spring(
+                                        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+                                        visibilityThreshold = androidx.compose.ui.unit.IntOffset.VisibilityThreshold
+                                    ),
+                                    fadeOutSpec = tween(200)
+                                )
+                                .enterStaggered(index, key = item.id)
+                        ) {
                             InvestmentRow(
                                 entity = item,
                                 onDelete = { viewModel.delete(item) },
@@ -1135,11 +1149,28 @@ private fun InvestmentRow(
         // Left: optional check then type/name and optional bank
         // No icon during highlight; only a single fade background
         Column(modifier = Modifier.weight(1f)) {
+            val isImported = entity.source == InvestmentEntity.SOURCE_CAS && !entity.schemeName.isNullOrBlank()
             Text(
-                if (entity.investmentType == "FD") "Fixed Deposit" else entity.investmentType,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                when {
+                    isImported -> entity.schemeName!!
+                    entity.investmentType == "FD" -> "Fixed Deposit"
+                    else -> entity.investmentType
+                },
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
-            val showSub = when (entity.investmentType) {
+            if (isImported) {
+                val units = entity.units?.let { " • " + "%,.3f".format(it) + " units" } ?: ""
+                Text(
+                    "Mutual Fund • Folio ${entity.folio}$units",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            val showSub = !isImported && when (entity.investmentType) {
                 "FD" -> !entity.bankName.isNullOrBlank()
                 "Others" -> entity.type.isNotBlank()
                 else -> false
@@ -1154,7 +1185,7 @@ private fun InvestmentRow(
                     Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text("Added on ${formatAddedOn(entity.createdAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text((if (isImported) "Updated on " else "Added on ") + formatAddedOn(entity.updatedAt.takeIf { isImported } ?: entity.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // Right: amount then actions
         Text(

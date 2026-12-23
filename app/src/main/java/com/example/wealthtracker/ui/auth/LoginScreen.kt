@@ -29,6 +29,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Row
+import com.example.wealthtracker.ui.motion.SharedKeys
+import com.example.wealthtracker.ui.motion.enterStaggered
+import com.example.wealthtracker.ui.motion.shared
 
 @Composable
 fun LoginScreen(vm: AuthViewModel) {
@@ -54,19 +57,21 @@ fun LoginContent(isConfigured: Boolean, busy: Boolean, error: String?, onSignIn:
         Text(
             "TrackKarle",
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.shared(SharedKeys.BRAND)
         )
         Spacer(Modifier.height(8.dp))
         Text(
             "All your investments in one place",
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.enterStaggered(0)
         )
         Spacer(Modifier.height(36.dp))
 
-        Benefit(Icons.Default.CloudDone, "Backed up to your account, restored on any phone")
-        Benefit(Icons.Default.MarkEmailRead, "Import mutual funds from your CAS statement email")
-        Benefit(Icons.Default.Lock, "Statements are read on your phone, never on our servers")
+        Benefit(Icons.Default.CloudDone, "Backed up to your account, restored on any phone", Modifier.enterStaggered(2))
+        Benefit(Icons.Default.MarkEmailRead, "Import mutual funds from your CAS statement email", Modifier.enterStaggered(3))
+        Benefit(Icons.Default.Lock, "Statements are read on your phone, never on our servers", Modifier.enterStaggered(4))
 
         Spacer(Modifier.height(36.dp))
 
@@ -81,7 +86,7 @@ fun LoginContent(isConfigured: Boolean, busy: Boolean, error: String?, onSignIn:
             Button(
                 onClick = onSignIn,
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(52.dp)
+                modifier = Modifier.enterStaggered(6).fillMaxWidth().height(52.dp)
             ) {
                 if (busy) {
                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -99,9 +104,9 @@ fun LoginContent(isConfigured: Boolean, busy: Boolean, error: String?, onSignIn:
 }
 
 @Composable
-private fun Benefit(icon: ImageVector, text: String) {
+private fun Benefit(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)

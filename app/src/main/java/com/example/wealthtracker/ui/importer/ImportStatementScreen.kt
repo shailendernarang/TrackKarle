@@ -18,6 +18,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.graphics.graphicsLayer
+import com.example.wealthtracker.ui.motion.AnimatedAmount
+import com.example.wealthtracker.ui.motion.Motion
+import com.example.wealthtracker.ui.motion.enterStaggered
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -54,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.wealthtracker.importer.CasHolding
+import com.example.wealthtracker.importer.GmailStatement
 import com.example.wealthtracker.importer.GmailStatementSource
 import com.example.wealthtracker.util.FormatUtils
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -109,7 +130,7 @@ fun ImportStatementScreen(
             .addOnFailureListener { vm.onGmailAuthFailed(it.message) }
     }
 
-    fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    fun open(url: String): Unit = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
     Scaffold(
         topBar = {
@@ -119,13 +140,56 @@ fun ImportStatementScreen(
             )
         }
     ) { inner ->
-        Column(Modifier.padding(inner).padding(horizontal = 20.dp).fillMaxSize()) {
-            when (val s = state) {
+        ImportSteps(
+            state = state,
+            modifier = Modifier.padding(inner),
+            onGmail = ::requestGmail,
+            onPick = { pickPdf.launch(arrayOf("application/pdf")) },
+            onOpenUrl = ::open,
+            onPickGmail = vm::pickGmailStatement,
+            onUnlock = vm::unlock,
+            onReset = vm::reset,
+            onConfirm = vm::confirm,
+            onFinished = onFinished
+        )
+    }
+}
+
+/** The import steps, sliding into each other: forward moves left, back moves right. */
+@Composable
+internal fun ImportSteps(
+    state: ImportState,
+    modifier: Modifier = Modifier,
+    onGmail: () -> Unit = {},
+    onPick: () -> Unit = {},
+    onOpenUrl: (String) -> Unit = {},
+    onPickGmail: (GmailStatement) -> Unit = {},
+    onUnlock: (String) -> Unit = {},
+    onReset: () -> Unit = {},
+    onConfirm: (List<CasHolding>) -> Unit = {},
+    onFinished: () -> Unit = {}
+) {
+        AnimatedContent(
+            targetState = state,
+            contentKey = { it::class },
+            transitionSpec = {
+                val forward = stepOrder(targetState) >= stepOrder(initialState)
+                val dir = if (forward) 1 else -1
+                (fadeIn(tween(Motion.SCREEN_MS, delayMillis = 40, easing = Motion.Emphasized)) +
+                    slideInHorizontally(tween(Motion.SCREEN_MS, easing = Motion.Emphasized)) { dir * it / 5 }) togetherWith
+                    (fadeOut(tween(Motion.SHORT_MS)) +
+                        slideOutHorizontally(tween(Motion.SCREEN_MS, easing = Motion.Emphasized)) { -dir * it / 8 })
+            },
+            modifier = modifier,
+            label = "import-step"
+        ) { s ->
+        Column(Modifier.padding(horizontal = 20.dp).fillMaxSize()) {
+            when (s) {
                 ImportState.Start -> StartStep(
-                    onGmail = ::requestGmail,
-                    onPick = { pickPdf.launch(arrayOf("application/pdf")) },
-                    onCams = { open(CAMS_CAS_URL) },
-                    onKfin = { open(KFIN_CAS_URL) }
+                    onGmail = onGmail,
+                    onPick = onPick,
+                    onCams = { onOpenUrl(CAMS_CAS_URL) },
+                    onKfin = { onOpenUrl(KFIN_CAS_URL) }
                 )
                 is ImportState.Working -> Column(
                     Modifier.fillMaxWidth().padding(top = 64.dp),
@@ -138,8 +202,8 @@ fun ImportStatementScreen(
                 is ImportState.GmailResults -> {
                     Text("Pick a statement", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 12.dp))
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(s.statements) { st ->
-                            Card(Modifier.fillMaxWidth().clickable { vm.pickGmailStatement(st) }) {
+                        itemsIndexed(s.statements) { index, st ->
+                            Card(Modifier.fillMaxWidth().enterStaggered(index).clickable { onPickGmail(st) }) {
                                 Column(Modifier.padding(14.dp)) {
                                     Text(st.subject.ifBlank { st.fileName }, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text("${st.fileName} • ${st.date}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -148,23 +212,58 @@ fun ImportStatementScreen(
                         }
                     }
                 }
-                is ImportState.NeedPassword -> PasswordStep(s, onUnlock = vm::unlock, onCancel = vm::reset)
-                is ImportState.Preview -> PreviewStep(s.holdings, onConfirm = { vm.confirm(s.holdings) }, onCancel = vm::reset)
-                is ImportState.Done -> Column(Modifier.padding(top = 48.dp)) {
-                    Text("Portfolio updated", style = MaterialTheme.typography.headlineSmall)
-                    Spacer(Modifier.height(8.dp))
-                    Text("${s.added} added, ${s.updated} updated. Your backup is updated too.")
-                    Spacer(Modifier.height(24.dp))
-                    Button(onClick = onFinished, modifier = Modifier.fillMaxWidth()) { Text("View portfolio") }
-                }
+                is ImportState.NeedPassword -> PasswordStep(s, onUnlock = onUnlock, onCancel = onReset)
+                is ImportState.Preview -> PreviewStep(s.holdings, onConfirm = { onConfirm(s.holdings) }, onCancel = onReset)
+                is ImportState.Done -> DoneStep(s, onFinished)
                 is ImportState.Failed -> Column(Modifier.padding(top = 32.dp)) {
                     Text(s.message, color = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = vm::reset) { Text("Try again") }
-                    TextButton(onClick = { open(CAMS_CAS_URL) }) { Text("Request a Detailed CAS from CAMS") }
+                    Button(onClick = onReset) { Text("Try again") }
+                    TextButton(onClick = { onOpenUrl(CAMS_CAS_URL) }) { Text("Request a Detailed CAS from CAMS") }
                 }
             }
         }
+        }
+}
+
+private fun stepOrder(s: ImportState): Int = when (s) {
+    ImportState.Start -> 0
+    is ImportState.Working -> 1
+    is ImportState.GmailResults -> 2
+    is ImportState.NeedPassword -> 3
+    is ImportState.Preview -> 4
+    is ImportState.Done -> 5
+    is ImportState.Failed -> 5
+}
+
+@Composable
+internal fun DoneStep(s: ImportState.Done, onFinished: () -> Unit) {
+    // Check mark springs in, then the text and button follow
+    val pop = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow)) }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 56.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(88.dp)
+                .graphicsLayer { scaleX = pop.value; scaleY = pop.value }
+                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("Portfolio updated", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.enterStaggered(2))
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "${s.added} added, ${s.updated} updated. Your backup is updated too.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.enterStaggered(3)
+        )
+        Spacer(Modifier.height(28.dp))
+        Button(onClick = onFinished, modifier = Modifier.fillMaxWidth().height(52.dp).enterStaggered(5)) { Text("View portfolio") }
     }
 }
 
@@ -234,14 +333,13 @@ internal fun PasswordStep(s: ImportState.NeedPassword, onUnlock: (String) -> Uni
 internal fun PreviewStep(holdings: List<CasHolding>, onConfirm: () -> Unit, onCancel: () -> Unit) {
     val total = holdings.sumOf { it.marketValue }
     Column(Modifier.fillMaxSize()) {
-        Text(
-            "${holdings.size} holdings • ${FormatUtils.formatINR(total)}",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(vertical = 12.dp)
-        )
+        Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${holdings.size} holdings • ", style = MaterialTheme.typography.titleMedium)
+            AnimatedAmount(total, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), MaterialTheme.colorScheme.primary)
+        }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(holdings) { h ->
-                Card(Modifier.fillMaxWidth()) {
+            itemsIndexed(holdings, key = { _, h -> h.folio + h.isin }) { index, h ->
+                Card(Modifier.fillMaxWidth().enterStaggered(index, key = h.folio + h.isin)) {
                     Column(Modifier.padding(14.dp)) {
                         Text(h.schemeName, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(

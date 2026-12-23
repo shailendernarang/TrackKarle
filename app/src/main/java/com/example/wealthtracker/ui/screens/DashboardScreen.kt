@@ -5,6 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material3.HorizontalDivider
+import com.example.wealthtracker.ui.motion.AnimatedAmount
+import com.example.wealthtracker.ui.motion.SharedKeys
+import com.example.wealthtracker.ui.motion.enterStaggered
+import com.example.wealthtracker.ui.motion.shared
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -46,15 +53,17 @@ fun DashboardScreen(
     val typeFilter by viewModel.typeFilter.collectAsState()
 
     var vizType by remember { mutableStateOf("Pie") }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Your Dashboard") },
+                title = { Text("Your Dashboard", maxLines = 1) },
                 actions = {
-                    FilledTonalButton(onClick = onOpenInvestments) {
-                        Icon(Icons.Default.TrendingUp, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("View Investments")
+                    androidx.compose.material3.FilledTonalIconButton(onClick = onOpenInvestments) {
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Investments")
+                    }
+                    androidx.compose.material3.IconButton(onClick = onOpenCalculators) {
+                        Icon(Icons.Default.Calculate, contentDescription = "Calculators")
                     }
                 }
             )
@@ -88,100 +97,122 @@ fun DashboardScreen(
                         )
                     }
                     Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "Backed up to your Google account",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        "Backed up to your Google account",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
                 }
             }
         },
         floatingActionButton = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                FloatingActionButton(onClick = onOpenCalculators) {
-                    Icon(Icons.Default.Calculate, contentDescription = "Open Calculators")
-                }
-                ExtendedFloatingActionButton(
-                    onClick = onAddClick,
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text("Add Investment") }
-                )
-            }
+            // Shrinks to an icon while you scroll, so it doesn't sit on content
+            val expanded by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+            ExtendedFloatingActionButton(
+                onClick = onAddClick,
+                expanded = expanded,
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("Add Investment") }
+            )
         }
     ) { inner ->
-        Column(Modifier.fillMaxSize().padding(inner).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Filter chips row (dynamic)
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val counts = allItems.groupBy { it.investmentType }.mapValues { it.value.size }
-                val filters = listOf("All") + counts.keys.sorted()
-                filters.forEach { key ->
-                    val selected = (typeFilter ?: "All") == key
-                    val count = if (key == "All") allItems.size else counts[key] ?: 0
-                    val display = if (key == "FD") "Fixed Deposit" else key
-                    val icon = when (key) {
-                        "All" -> Icons.Default.Savings
-                        "FD" -> Icons.Default.AccountBalance
-                        "Mutual Fund", "NPS", "Equity" -> Icons.Default.TrendingUp
-                        "Gold" -> Icons.Default.Savings
-                        else -> Icons.Default.Savings
+        // One scrolling column: chips, totals, chart and recent entries flow
+        // together, with room at the end so the button never covers a row.
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(inner),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "filters") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().enterStaggered(0).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val counts = allItems.groupBy { it.investmentType }.mapValues { it.value.size }
+                    val filters = listOf("All") + counts.keys.sorted()
+                    filters.forEach { key ->
+                        val selected = (typeFilter ?: "All") == key
+                        val count = if (key == "All") allItems.size else counts[key] ?: 0
+                        val display = if (key == "FD") "Fixed Deposit" else key
+                        val icon = when (key) {
+                            "All" -> Icons.Default.Savings
+                            "FD" -> Icons.Default.AccountBalance
+                            "Mutual Fund", "NPS", "Equity" -> Icons.Default.TrendingUp
+                            else -> Icons.Default.Savings
+                        }
+                        FilterChip(
+                            selected = selected,
+                            onClick = { viewModel.setTypeFilter(if (key == "All") null else key) },
+                            label = { Text("$display ($count)") },
+                            leadingIcon = { Icon(icon, contentDescription = null) }
+                        )
                     }
-                    FilterChip(
-                        selected = selected,
-                        onClick = { viewModel.setTypeFilter(if (key == "All") null else key) },
-                        label = { Text("$display ($count)") },
-                        leadingIcon = { Icon(icon, contentDescription = null) }
+                }
+            }
+
+            item(key = "summary") {
+                Row(Modifier.fillMaxWidth().enterStaggered(1), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text("Total Amount", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.height(6.dp))
+                            // Same element as the total on the Investments screen
+                            AnimatedAmount(
+                                value = allItems.sumOf { it.amount },
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.shared(SharedKeys.TOTAL)
+                            )
+                        }
+                    }
+                    SummaryCard(
+                        modifier = Modifier.weight(1f),
+                        title = "Investments",
+                        value = allItems.size.toString(),
+                        color = MaterialTheme.colorScheme.tertiary
                     )
                 }
             }
 
-            // Summary cards
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SummaryCard(
-                    modifier = Modifier.weight(1f),
-                    title = "Total Amount",
-                    value = FormatUtils.formatINR(allItems.sumOf { it.amount }),
-                    color = MaterialTheme.colorScheme.primary
-                )
-                SummaryCard(
-                    modifier = Modifier.weight(1f),
-                    title = "Investments",
-                    value = allItems.size.toString(),
-                    color = MaterialTheme.colorScheme.tertiary
-                )
+            item(key = "chart") {
+                Column(Modifier.enterStaggered(2)) {
+                    ChartSectionDashboard(items = filtered, filter = typeFilter, vizType = vizType, onVizTypeChange = { vizType = it })
+                }
             }
 
-            ChartSectionDashboard(items = filtered, filter = typeFilter, vizType = vizType, onVizTypeChange = { vizType = it })
-
-            // Recent 5
             if (allItems.isNotEmpty()) {
-                Text("Recent investments", style = MaterialTheme.typography.titleLarge)
-                LazyColumn(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 88.dp)) {
-                    items(allItems.sortedByDescending { it.createdAt }.take(5)) { e ->
+                item(key = "recent-title") {
+                    Text("Recent investments", style = MaterialTheme.typography.titleLarge, modifier = Modifier.enterStaggered(3))
+                }
+                val recent = allItems.sortedByDescending { it.createdAt }.take(5)
+                itemsIndexed(recent, key = { _, e -> "recent-${e.id}" }) { index, e ->
+                    Column(Modifier.animateItem().enterStaggered(4 + index, key = e.id)) {
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(if (e.investmentType == "FD") "Fixed Deposit" else e.investmentType, fontWeight = FontWeight.SemiBold)
-                                val sub = e.bankName ?: if (e.investmentType == "Others") e.type else null
+                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                val imported = e.source == InvestmentEntity.SOURCE_CAS && !e.schemeName.isNullOrBlank()
+                                Text(
+                                    when {
+                                        imported -> e.schemeName!!
+                                        e.investmentType == "FD" -> "Fixed Deposit"
+                                        else -> e.investmentType
+                                    },
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                val sub = if (imported) "Mutual Fund • Folio ${e.folio}"
+                                else e.bankName ?: if (e.investmentType == "Others") e.type else null
                                 if (!sub.isNullOrBlank()) {
-                                    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 }
                             }
                             Text(FormatUtils.formatINR(e.amount), fontWeight = FontWeight.Bold)
                         }
-                        Divider()
+                        if (index < recent.lastIndex) HorizontalDivider()
                     }
                 }
-                // Removed trailing divider to avoid bottom line break appearance
             }
         }
     }
