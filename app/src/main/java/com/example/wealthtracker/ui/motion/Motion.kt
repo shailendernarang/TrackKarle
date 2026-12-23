@@ -128,9 +128,17 @@ fun Modifier.enterStaggered(index: Int, key: Any = index): Modifier {
     }
 }
 
+/** Last amount shown per key, so a total that moves to another screen keeps its value. */
+private object AmountMemory {
+    val last = mutableMapOf<String, Double>()
+}
+
 /**
  * An amount in ₹ that counts from its previous value to the new one, so a
  * total feels like it's moving with your data rather than jumping.
+ * With [memoryKey], screens showing the same total share what was last
+ * shown: switching screens keeps the number steady, and it only counts
+ * when the amount really changes.
  */
 @Composable
 fun AnimatedAmount(
@@ -138,23 +146,27 @@ fun AnimatedAmount(
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
+    memoryKey: String? = null,
     durationMs: Int = 900
 ) {
-    var from by remember { mutableDoubleStateOf(0.0) }
-    val progress = remember { Animatable(0f) }
-    var target by remember { mutableDoubleStateOf(value) }
+    val remembered = memoryKey?.let { AmountMemory.last[it] }
+    var from by remember { mutableDoubleStateOf(remembered ?: 0.0) }
+    var target by remember { mutableDoubleStateOf(remembered ?: 0.0) }
+    val progress = remember { Animatable(1f) }
     LaunchedEffect(value) {
-        // Start from whatever is on screen now: 0 the first time, the old
-        // total after a change, or the in-between value if still counting.
+        // Start from whatever is on screen now
         from += (target - from) * progress.value
         target = value
+        memoryKey?.let { AmountMemory.last[it] = value }
+        if (from == value) { progress.snapTo(1f); return@LaunchedEffect }
         progress.snapTo(0f)
         progress.animateTo(1f, tween(durationMs, easing = Motion.Emphasized))
     }
-    val shown = if (progress.value >= 1f) value else from + (target - from) * progress.value
+    val done = progress.value >= 1f
+    val shown = if (done) target else from + (target - from) * progress.value
     // Whole rupees while moving, exact value when it lands
     Text(
-        FormatUtils.formatINR(if (progress.value >= 1f) shown else Math.round(shown).toDouble()),
+        FormatUtils.formatINR(if (done) shown else Math.round(shown).toDouble()),
         style = style,
         color = color,
         modifier = modifier,

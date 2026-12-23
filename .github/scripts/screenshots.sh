@@ -10,7 +10,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
 # 1) Real app launch, recorded: splash logo glides into the sign-in screen
-adb shell screenrecord --bit-rate 6000000 --time-limit 9 /sdcard/launch.mp4 &
+adb shell screenrecord --bit-rate 6000000 --time-limit 14 /sdcard/launch.mp4 &
 REC=$!
 sleep 1
 adb shell am start -n $PKG/.MainActivity
@@ -27,7 +27,7 @@ for f in $(adb shell run-as $PKG ls files/screens | tr -d '\r'); do
 done
 
 # 3) Walkthrough of the app flow, recorded
-adb shell screenrecord --bit-rate 6000000 --time-limit 60 /sdcard/flow.mp4 &
+adb shell screenrecord --bit-rate 6000000 --time-limit 150 /sdcard/flow.mp4 &
 REC=$!
 sleep 1
 adb shell am instrument -w -e class com.example.wealthtracker.FlowDemoTest $RUNNER | tee -a "$OUT/instrument-log.txt"

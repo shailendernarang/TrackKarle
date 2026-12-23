@@ -163,7 +163,8 @@ fun DashboardScreen(
                                 value = allItems.sumOf { it.amount },
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.shared(SharedKeys.TOTAL)
+                                modifier = Modifier.shared(SharedKeys.TOTAL),
+                    memoryKey = SharedKeys.TOTAL
                             )
                         }
                     }

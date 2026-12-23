@@ -289,7 +289,8 @@ private fun TotalsBar(items: List<InvestmentEntity>) {
                     value = total,
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.shared(SharedKeys.TOTAL)
+                    modifier = Modifier.shared(SharedKeys.TOTAL),
+                    memoryKey = SharedKeys.TOTAL
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
