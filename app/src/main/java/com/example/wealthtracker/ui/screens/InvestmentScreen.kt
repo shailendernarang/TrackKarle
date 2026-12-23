@@ -1,5 +1,6 @@
 package com.example.wealthtracker.ui.screens
 
+import com.example.wealthtracker.ui.motion.enterStaggered
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.platform.LocalContext
 import com.example.wealthtracker.util.findActivity
@@ -1589,7 +1590,7 @@ fun InvestmentScreen(
                             if (idx > 0 && idx % 5 == 0) {
                                 com.example.wealthtracker.ui.components.AppodealNativeNewsFeed()
                             }
-                            Box(modifier = Modifier) {
+                            Box(modifier = Modifier.animateItem().enterStaggered(idx, key = item.id)) {
                                 InvestmentRow(
                                     entity = item,
                                     onDelete = {
@@ -2176,10 +2177,13 @@ private fun InvestmentRow(
         // Left: optional check then type/name and optional bank
         // No icon during highlight; only a single fade background
         Column(modifier = Modifier.weight(1f)) {
+            // Imported funds lead with their scheme name; the folio and units go below
+            val imported = entity.source == com.example.wealthtracker.data.local.InvestmentEntity.SOURCE_CAS &&
+                !entity.schemeName.isNullOrBlank()
             Text(
-                if (entity.investmentType == "FD") "Fixed Deposit" else if (entity.investmentType == "Equity") "Stocks" else if (entity.investmentType == "Stocks") "Stocks" else entity.investmentType,
+                if (imported) entity.schemeName!! else if (entity.investmentType == "FD") "Fixed Deposit" else if (entity.investmentType == "Equity") "Stocks" else if (entity.investmentType == "Stocks") "Stocks" else entity.investmentType,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
+                maxLines = if (imported) 2 else 1,
                 overflow = TextOverflow.Ellipsis
             )
             val details = mutableListOf<String>()
@@ -2194,7 +2198,10 @@ private fun InvestmentRow(
                     if (fdBits.isNotEmpty()) details += fdBits.joinToString(" • ")
                 }
                 "Mutual Fund" -> {
-                    if (entity.type.isNotBlank()) details += entity.type
+                    if (imported) {
+                        details += "Folio ${entity.folio}"
+                        entity.units?.let { details += String.format(Locale.ENGLISH, "%,.3f units", it) }
+                    } else if (entity.type.isNotBlank()) details += entity.type
                     if (!entity.mfDate.isNullOrBlank()) details += entity.mfDate
                 }
                 "PPF" -> {

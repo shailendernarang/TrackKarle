@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [InvestmentEntity::class, DebtEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class WealthTrackerDatabase : RoomDatabase() {
@@ -54,5 +54,29 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
 val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("UPDATE investments SET investmentType = 'Equity' WHERE investmentType = 'Stocks'")
+    }
+}
+
+// Cloud backup + statement import columns. Each existing row gets its own
+// random id so it maps to one Firestore document.
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE investments ADD COLUMN remoteId TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE investments ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE investments ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'")
+        db.execSQL("ALTER TABLE investments ADD COLUMN schemeName TEXT")
+        db.execSQL("ALTER TABLE investments ADD COLUMN isin TEXT")
+        db.execSQL("ALTER TABLE investments ADD COLUMN folio TEXT")
+        db.execSQL("ALTER TABLE investments ADD COLUMN units REAL")
+        db.execSQL("ALTER TABLE investments ADD COLUMN nav REAL")
+        db.execSQL("ALTER TABLE investments ADD COLUMN navDate TEXT")
+        db.execSQL("ALTER TABLE investments ADD COLUMN costValue REAL")
+        db.execSQL(
+            "UPDATE investments SET remoteId = lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-' || " +
+                "lower(hex(randomblob(2))) || '-' || lower(hex(randomblob(2))) || '-' || lower(hex(randomblob(6))) " +
+                "WHERE remoteId = ''"
+        )
+        db.execSQL("UPDATE investments SET updatedAt = createdAt WHERE updatedAt = 0")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_investments_remoteId ON investments(remoteId)")
     }
 }

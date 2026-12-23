@@ -1,5 +1,9 @@
 package com.example.wealthtracker.ui.screens
 
+import com.example.wealthtracker.ui.motion.AnimatedAmount
+import com.example.wealthtracker.ui.motion.SharedKeys
+import com.example.wealthtracker.ui.motion.enterStaggered
+import com.example.wealthtracker.ui.motion.shared
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
@@ -774,7 +778,8 @@ private fun PortfolioHeroCard(
     val hLabel = healthLabel(healthScore)
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        // Same card as the Portfolio screen's Net Worth card: it morphs between them
+        modifier = Modifier.fillMaxWidth().shared(SharedKeys.HERO),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -798,11 +803,21 @@ private fun PortfolioHeroCard(
                         }
                     }
                     // Big amount
-                    Text(
-                        if (isAmountHidden) "₹ ••••••" else FormatUtils.formatINR(total),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    if (isAmountHidden) {
+                        Text(
+                            "₹ ••••••",
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    } else {
+                        // Counts to the value the first time, then only when it changes
+                        AnimatedAmount(
+                            value = total,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            memoryKey = "dashboard-total"
+                        )
+                    }
                     if (assetCount > 0) {
                         Text(
                             "$assetCount ${if (assetCount == 1) "Holding" else "Holdings"}",

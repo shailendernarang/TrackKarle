@@ -1,9 +1,14 @@
 package com.example.wealthtracker.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.UUID
 
-@Entity(tableName = "investments")
+@Entity(
+    tableName = "investments",
+    indices = [Index(value = ["remoteId"], unique = true)]
+)
 data class InvestmentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val type: String,
@@ -32,5 +37,23 @@ data class InvestmentEntity(
     val hiRenewalDate: String? = null,
     // Stocks
     val stockName: String? = null,
-    val stockDate: String? = null
-)
+    val stockDate: String? = null,
+    // v6: cloud backup. remoteId is the Firestore document id
+    // (users/{uid}/investments/{remoteId}), stable across devices.
+    val remoteId: String = UUID.randomUUID().toString(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    // v6: rows imported from a CAMS/KFintech Consolidated Account Statement
+    val source: String = SOURCE_MANUAL,
+    val schemeName: String? = null,
+    val isin: String? = null,
+    val folio: String? = null,
+    val units: Double? = null,
+    val nav: Double? = null,
+    val navDate: String? = null,
+    val costValue: Double? = null
+) {
+    companion object {
+        const val SOURCE_MANUAL = "manual"
+        const val SOURCE_CAS = "cas"
+    }
+}

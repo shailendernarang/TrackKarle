@@ -48,10 +48,43 @@ fun SettingsScreen(
     onGoHome: () -> Unit = {},
     onGoPortfolio: () -> Unit = {},
     onGoCalculators: () -> Unit = {},
-    onAddClick: () -> Unit = {}
+    onAddClick: () -> Unit = {},
+    accountEmail: String? = null,
+    onImportStatement: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val analytics = remember { AnalyticsManager(ctx) }
+    var confirmSignOut by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete account and data?") },
+            text = {
+                Text(
+                    "This permanently deletes your TrackKaro account, your cloud backup and the investments on this phone. " +
+                        "It can't be undone. Google will ask you to confirm it's you."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; onDeleteAccount() }) {
+                    Text("Delete permanently", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+        )
+    }
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text("Sign out?") },
+            text = { Text("Your investments stay backed up in your account and come back when you sign in again. They'll be removed from this phone.") },
+            confirmButton = { TextButton(onClick = { confirmSignOut = false; onSignOut() }) { Text("Sign out") } },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } }
+        )
+    }
     TrackScreen(screenName = "Settings", analyticsManager = analytics)
     val isDeviceLockAvailable = BiometricUtils.isDeviceLockAvailable(ctx)
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -168,6 +201,32 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider()
             }
+
+            // ── Account & backup ─────────────────────────────────────────────
+            SectionHeader("Account")
+            SettingNavRow(
+                title = "Backed up to Google",
+                subtitle = accountEmail ?: "Not signed in",
+                onClick = {}
+            )
+            HorizontalDivider()
+            SettingNavRow(
+                title = "Import CAS statement",
+                subtitle = "Add mutual funds from your CAMS/KFintech statement",
+                onClick = onImportStatement
+            )
+            HorizontalDivider()
+            SettingNavRow(
+                title = "Sign out",
+                onClick = { confirmSignOut = true }
+            )
+            HorizontalDivider()
+            SettingNavRow(
+                title = "Delete account & data",
+                subtitle = "Permanently remove your account and backup",
+                onClick = { confirmDelete = true }
+            )
+            HorizontalDivider()
 
             // ── Preferences ──────────────────────────────────────────────────
             SectionHeader("Preferences")

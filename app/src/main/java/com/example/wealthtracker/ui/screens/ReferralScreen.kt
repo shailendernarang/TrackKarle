@@ -33,7 +33,7 @@ fun ReferralScreen(
     val referralMessage = """
         🚀 Hey! I've been using $appName to track my investments and it's amazing!
         
-        ✅ 100% Private & Offline
+        ✅ Private, backed up to your own Google account
         ✅ Track FD, MF, Stocks, Gold & more
         ✅ Beautiful charts & insights
         ✅ Made for Indian investors
@@ -120,7 +120,7 @@ fun ReferralScreen(
                     )
                     
                     val benefits = listOf(
-                        Pair(Icons.Default.Security, "100% Private - No cloud sync, data stays on device"),
+                        Pair(Icons.Default.Security, "Private - backed up to your own Google account"),
                         Pair(Icons.Default.Savings, "Track all investments - FD, MF, Stocks, Gold, PPF"),
                         Pair(Icons.Default.Analytics, "Beautiful charts and insights"),
                         Pair(Icons.Default.LocationOn, "Made for Indian investors"),

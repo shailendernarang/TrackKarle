@@ -132,7 +132,7 @@ fun SplashScreen(
         
         // Footer text at bottom
         Text(
-            text = "Private • Offline • No Cloud Sync",
+            text = "Private • Backed up to your Google account",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f),
             modifier = Modifier
@@ -279,7 +279,7 @@ fun ModernSplashScreen(
                 .alpha(textAlpha.value)
         ) {
             Text(
-                text = "Private • Offline • No Cloud Sync",
+                text = "Private • Backed up to your Google account",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 letterSpacing = 0.5.sp

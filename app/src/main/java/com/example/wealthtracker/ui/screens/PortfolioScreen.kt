@@ -1,5 +1,11 @@
 package com.example.wealthtracker.ui.screens
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.filled.MarkEmailRead
+import com.example.wealthtracker.ui.motion.AnimatedAmount
+import com.example.wealthtracker.ui.motion.SharedKeys
+import com.example.wealthtracker.ui.motion.enterStaggered
+import com.example.wealthtracker.ui.motion.shared
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -116,6 +122,10 @@ private fun institutionLabel(e: InvestmentEntity): String {
 
 // Estimate current value from entity data
 private fun estimatedCurrentValue(e: InvestmentEntity): Double {
+    // Imported from a CAS statement: the statement's units × NAV is the real current value
+    if (e.source == InvestmentEntity.SOURCE_CAS && e.units != null && e.nav != null) {
+        return e.units * e.nav
+    }
     if (e.investmentType == "FD" && e.fdRate != null && e.fdRate > 0) {
         return e.amount * (1 + e.fdRate / 100)
     }
@@ -159,6 +169,7 @@ fun PortfolioScreen(
     onGoCalculators: () -> Unit,
     onGoSettings: () -> Unit,
     onAddClick: () -> Unit,
+    onImportStatement: () -> Unit = {},
 ) {
     val investments by viewModel.investments.collectAsState()
     val debts       by debtViewModel.debts.collectAsState()
@@ -198,8 +209,18 @@ fun PortfolioScreen(
                         "$holdingCount holdings",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 16.dp)
+                        modifier = Modifier.padding(end = 4.dp)
                     )
+                    // Import all mutual funds from a CAS statement
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = onImportStatement,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.padding(end = 8.dp)
+                    ) {
+                        Icon(Icons.Default.MarkEmailRead, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Import CAS", fontSize = 13.sp)
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
@@ -255,12 +276,16 @@ fun PortfolioScreen(
                         )
                     }
                 } else {
-                    items(visibleInvestments, key = { "inv_${it.id}" }) { entity ->
+                    itemsIndexed(visibleInvestments, key = { _, it -> "inv_${it.id}" }) { index, entity ->
                         InvestmentCard(
                             entity  = entity,
                             onEdit  = { editingInvestment = entity },
                             onDelete = { deletingInvestment = entity },
-                            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp)
+                            // Cards rise in one after another, and slide into place when the list changes
+                            modifier = Modifier
+                                .animateItem()
+                                .enterStaggered(index, key = entity.id)
+                                .padding(horizontal = 16.dp).padding(bottom = 10.dp)
                         )
                     }
                 }
@@ -368,6 +393,7 @@ private fun NetWorthCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .shared(SharedKeys.HERO)
             .clip(RoundedCornerShape(20.dp))
             .drawBehind { if (!size.isEmpty()) drawRect(Brush.linearGradient(listOf(CardGradStart, CardGradEnd))) }
             .padding(20.dp)
@@ -379,12 +405,15 @@ private fun NetWorthCard(
                 color = Color.White.copy(alpha = 0.75f),
                 fontWeight = FontWeight.Normal
             )
-            Text(
-                FormatUtils.formatINR(netWorth),
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold,
+            AnimatedAmount(
+                value = netWorth,
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp
+                ),
                 color = Color.White,
-                letterSpacing = (-0.5).sp
+                memoryKey = "net-worth"
             )
 
             // Returns row

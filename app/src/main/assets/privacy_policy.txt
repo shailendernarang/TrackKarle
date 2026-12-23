@@ -1,5 +1,5 @@
 TrackKaro – Privacy Policy (Text Version)
-Last updated: 28 Jun 2026
+Last updated: 23 Dec 2026
 
 This Privacy Policy explains how TrackKaro ("the App", "we", "our", or "us") collects, uses, and shares information when you use the App.
 
@@ -8,8 +8,9 @@ Package: com.ss.wealthtracker
 Advertising: Appodeal (ad mediation platform serving ads from multiple networks)
 
 1) Information We Collect
-- No account or personal profile is required by the App.
-- Local-only app data: your investments and settings are stored on your device. We do not operate servers to receive or store your financial data.
+- Account: you sign in with your Google account. We receive your name, email address, profile photo link and a Google/Firebase account ID. These identify your account and its backup.
+- Your investments: entries you add, and holdings you import from a Consolidated Account Statement (scheme name, ISIN, folio number, units, NAV, cost and value). They are stored on your device and backed up to your account in Google Firebase (Cloud Firestore) so they can be restored on another phone.
+- Statements: when you import a CAMS/KFintech statement, the PDF and its password are used only on your device to read the holdings. The PDF and the password are never uploaded or stored by us.
 - Platform/diagnostic data: Google Play and/or your device OS may collect limited diagnostic information per their policies (e.g., crash logs, ANRs, app version).
 - Advertising data (via Appodeal SDK and its network partners): device information such as IP address, Advertising ID, approximate location (derived from IP), device type and operating system, app interactions (ad impressions/clicks), and other signals necessary for ad delivery, measurement, and fraud prevention.
 - Attribution data (via Adjust and AppsFlyer): install attribution signals and in-app events to measure advertising effectiveness.
@@ -53,17 +54,23 @@ Data Collected by Advertising Networks:
 - The App is not directed to children under 13 (or under the age required by local law, e.g., 16 in the EEA/UK). We do not knowingly collect personal information from children.
 - If you believe we have collected information from a child, contact us so we can take appropriate action.
 
+3a) Account and Cloud Backup
+- Purpose: keep your investments safe and available on any phone you sign in on. Your backup is used for no other purpose; it is not used for advertising and is not sold or shared.
+- Access: security rules allow only your signed-in account to read or write your backup. Data is encrypted in transit and at rest by Google Cloud.
+- Provider: Google Firebase Authentication and Cloud Firestore (https://firebase.google.com/support/privacy).
+
 4) Permissions Used
 - INTERNET: required for loading ads, real-time market data, and news feeds.
 - ACCESS_NETWORK_STATE: used to check network connectivity for ads and content fetching.
 - POST_NOTIFICATIONS: used to send optional reminders (e.g., FD maturity alerts). You may decline this permission.
 
 5) Data Storage and Security
-- Your financial data (investments, settings) is stored locally on your device using an encrypted Room database and DataStore.
+- Your financial data (investments, settings) is stored on your device using an encrypted Room database and DataStore, and your investments are backed up to your account in Cloud Firestore (see Section 3a).
 - We recommend using a device screen lock and keeping your OS/apps updated for maximum security.
 
 6) Data Retention
-- Local app data remains on your device until you delete it or uninstall the App.
+- Local app data remains on your device until you delete it, sign out, or uninstall the App.
+- Your account and cloud backup are kept until you delete your account. Deleted entries are marked as deleted in your backup so other devices remove them too.
 - Ad-related and attribution data is processed and retained by Appodeal and its partner networks in accordance with their respective privacy policies (see links in Section 2).
 
 7) Your Choices and Controls
@@ -74,13 +81,18 @@ Opt-Out of Personalized Advertising:
 Reset Your Advertising ID:
 - Android: Settings > Google > Ads > Reset advertising ID
 
+Delete Your Account and Data:
+- In the App: Settings > Account > Delete account & data. This permanently deletes your account, your cloud backup and the data on that device.
+- Without the App: see https://shailendernarang.github.io/TrackKarle/delete-account.html or email us from your signed-in Google account (see Contact Us). We complete requests within 30 days.
+- Signing out removes your data from the device but keeps your backup for your next sign-in.
+
 Additional Controls:
 - Manage Google ad settings at: https://adssettings.google.com
 - To stop all data collection, uninstall the App.
 
 8) Your Rights (GDPR/EEA/UK)
 - Where applicable, you may have rights to: access, rectify, erase, restrict or object to processing of your personal data, and data portability.
-- To exercise rights regarding data processed by Appodeal and advertising partners, use the privacy tools and links provided above and contact the respective companies directly. For App-local data, you can delete data or uninstall the App. You may also contact us (see Contact Us below).
+- To exercise rights regarding data processed by Appodeal and advertising partners, use the privacy tools and links provided above and contact the respective companies directly. For your account and backup, use "Delete account & data" in Settings or contact us. You may also contact us (see Contact Us below).
 
 9) California Privacy (CCPA/CPRA)
 - We do not sell or share personal information as defined by CCPA/CPRA.
@@ -97,6 +109,9 @@ Additional Controls:
   • Adjust — mobile attribution
   • AppsFlyer — mobile attribution
   • Firebase — crash reporting, performance monitoring, analytics
+  • Firebase Authentication and Google Sign-In — your account
+  • Cloud Firestore — your investment backup
+  • PdfBox-Android — reads statement PDFs on your device (no data collection)
   • Lottie — animations (no data collection)
 
 11) International Users
