@@ -133,7 +133,7 @@ class MainActivity : AppCompatActivity() {
     }
     private var pendingLocaleTag: String? = null
 
-    /** A CAS PDF shared into the app (Share → TrackKarle), waiting to be imported. */
+    /** A CAS PDF shared into the app (Share → TrackKaro), waiting to be imported. */
     private var sharedPdf by mutableStateOf<android.net.Uri?>(null)
 
     override fun onNewIntent(intent: Intent) {

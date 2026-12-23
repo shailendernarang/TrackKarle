@@ -283,7 +283,7 @@ internal fun StartStep(onGmail: () -> Unit, onPick: () -> Unit, onCams: () -> Un
             Text("  Choose PDF file")
         }
         Text(
-            "Tip: you can also open the CAS email, tap the PDF and Share it to TrackKarle.",
+            "Tip: you can also open the CAS email, tap the PDF and Share it to TrackKaro.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

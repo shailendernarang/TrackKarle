@@ -55,7 +55,7 @@ private val screenTitles = listOf(
 
 private val screenSubtitles = listOf(
     "Your personal wealth tracker. Private, powerful, and built for India.",
-    "Your data stays on your device. No cloud sync, no accounts, no tracking.",
+    "Your data is backed up to your own Google account and restored on any phone.",
     "FDs, Mutual Funds, Stocks, Gold, PPF, Crypto — all in one place.",
     "Beautiful charts, portfolio insights, and calculators to understand your wealth.",
     "Multi-currency, global markets, and features designed for investors everywhere."
@@ -317,14 +317,14 @@ private fun PrivacyVisual() {
         // Privacy feature rows
         PrivacyFeatureRow(
             icon = Icons.Default.VisibilityOff,
-            title = "No cloud sync",
-            subtitle = "Your data never leaves the device"
+            title = "Private backup",
+            subtitle = "Only you can see your data in the cloud"
         )
         Spacer(modifier = Modifier.height(4.dp))
         PrivacyFeatureRow(
             icon = Icons.Default.Verified,
-            title = "No accounts",
-            subtitle = "Start instantly, zero sign-up"
+            title = "One-tap sign-in",
+            subtitle = "Sign in with Google, nothing else to set up"
         )
         Spacer(modifier = Modifier.height(4.dp))
         PrivacyFeatureRow(

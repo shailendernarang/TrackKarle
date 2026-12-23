@@ -49,13 +49,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Share a CAS statement PDF from the email app into TrackKarle -->
-            <intent-filter android:label="Import to TrackKarle">
+            <!-- Share a CAS statement PDF from the email app into TrackKaro -->
+            <intent-filter android:label="Import to TrackKaro">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
-            <intent-filter android:label="Import to TrackKarle">
+            <intent-filter android:label="Import to TrackKaro">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />

@@ -55,7 +55,7 @@ fun LoginContent(isConfigured: Boolean, busy: Boolean, error: String?, onSignIn:
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            "TrackKarle",
+            "TrackKaro",
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.shared(SharedKeys.BRAND)

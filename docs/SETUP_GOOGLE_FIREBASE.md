@@ -1,6 +1,6 @@
 # Setting up Google sign-in, backup and Gmail import
 
-TrackKarle already uses Firebase (Crashlytics, Analytics, Messaging) with the app id
+TrackKaro already uses Firebase (Crashlytics, Analytics, Messaging) with the app id
 `com.ss.wealthtracker`. Sign-in, backup and Gmail import need a few more switches in the
 **same** Firebase project. About 15 minutes, once.
 
@@ -8,7 +8,7 @@ If you already have the project and `app/google-services.json`, skip to step 2.
 
 ## 1. Create the Firebase project
 
-1. Go to https://console.firebase.google.com and click **Add project** (e.g. "TrackKarle").
+1. Go to https://console.firebase.google.com and click **Add project** (e.g. "TrackKaro").
    Google Analytics is optional.
 2. Click the Android icon to **add an Android app**.
    - Package name: the `applicationId` from `app/build.gradle`.
@@ -66,7 +66,7 @@ gets an "access blocked" screen for that step (sign-in itself still works).
 - A public privacy policy and homepage on a domain you own.
 - A demo video of the Gmail flow, and a justification for the scope.
 - If Gmail data is ever stored or sent through your own servers, an annual third-party
-  security assessment (CASA) is also required. TrackKarle reads email only on the phone
+  security assessment (CASA) is also required. TrackKaro reads email only on the phone
   and stores only the resulting holdings, which keeps you on the lighter path. Google decides
   the final requirement during review.
 
