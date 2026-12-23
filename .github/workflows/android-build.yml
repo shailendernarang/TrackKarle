@@ -39,11 +39,10 @@ jobs:
         run: ./gradlew assemblePlayDebug --stacktrace
 
       # Shrunk + obfuscated like the Play build (unsigned here), to catch missing keep rules.
-      # Crashlytics mapping upload is skipped: it needs the real Firebase project.
       - name: Release build (R8)
         run: |
           for i in 1 2 3; do
-            ./gradlew assemblePlayRelease -x uploadCrashlyticsMappingFilePlayRelease --stacktrace && exit 0
+            ./gradlew assemblePlayRelease --stacktrace && exit 0
             echo "Attempt $i failed; retrying in 60s"; sleep 60
           done
           exit 1
