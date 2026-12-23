@@ -24,7 +24,7 @@ cat > app/google-services.json <<'JSON'
       "oauth_client": [
         { "client_id": "000000000000-placeholder.apps.googleusercontent.com", "client_type": 3 }
       ],
-      "api_key": [ { "current_key": "AIzaSyA-placeholder-key-for-ci-builds-00" } ],
+      "api_key": [ { "current_key": "AIzaSyACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC" } ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
