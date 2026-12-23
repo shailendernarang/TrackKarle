@@ -392,7 +392,7 @@ class MainActivity : AppCompatActivity() {
                                 }
                                 // Shared PDF (at launch or while open): import it once signed in
                                 LaunchedEffect(sharedPdf, signedInUser) {
-                                    if (sharedPdf != null && signedInUser != null &&
+                                    if (sharedPdf != null && (signedInUser != null || com.ss.wealthtracker.BuildConfig.CI_DEMO) &&
                                         nav.currentDestination?.route != "import") nav.navigate("import")
                                 }
                                 SharedTransitionLayout {
